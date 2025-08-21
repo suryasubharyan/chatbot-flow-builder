@@ -6,65 +6,63 @@ import ReactFlow, {
   useEdgesState,
   useNodesState,
   ReactFlowProvider,
+ 
 } from "reactflow";
 import "reactflow/dist/style.css";
-
 import type { Node, Edge, Connection } from "reactflow";
 
-// custom components we made
+// custom components
 import TextNode from "./nodes/TextNode";
 import NodesPanel from "./panels/NodesPanel";
 import SettingsPanel from "./panels/SettingsPanel";
 import { validateFlow } from "../utils/validation";
 
-// map node types → right now we only have "text"
+// ✅ Define node/edge data types
+type TextNodeData = { label: string };
+type FlowNode = Node<TextNodeData>;
+type FlowEdge = Edge;
+
+// map node types
 const nodeTypes = { text: TextNode };
-const dndType = "application/reactflow"; // used for drag & drop
+const dndType = "application/reactflow";
 
 function Canvas() {
-  // 🧱 State to hold nodes + edges
-  const [nodes, setNodes, onNodesChange] = useNodesState<Node<{ label: string }>>([]);
-  const [edges, setEdges, onEdgesChange] = useEdgesState<Edge[]>([]);
+  // 🧱 State
+  const [nodes, setNodes, onNodesChange] = useNodesState<TextNodeData>([]);
+  const [edges, setEdges, onEdgesChange] = useEdgesState<FlowEdge>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
 
-  // 🎯 UI feedback state
   const [error, setError] = useState("");
   const [success, setSuccess] = useState("");
 
-  // refs for DOM and node ids
   const canvasRef = useRef<HTMLDivElement>(null);
-  const idRef = useRef(1); // keeps generating unique IDs
+  const idRef = useRef(1);
 
-  // 🧭 derived state: which node is currently selected?
+  // 🧭 derived state
   const selectedNode = useMemo(
     () => nodes.find((n) => n.id === selectedId) ?? null,
     [nodes, selectedId]
   );
 
-  // clear both error & success messages
   const clearMessages = () => {
     setError("");
     setSuccess("");
   };
 
-  // auto-dismiss messages after 3s
   useEffect(() => {
     if (error || success) {
-      const timer = setTimeout(() => {
-        clearMessages();
-      }, 3000);
+      const timer = setTimeout(() => clearMessages(), 3000);
       return () => clearTimeout(timer);
     }
   }, [error, success]);
 
-  // 🎯 When you drop something from NodesPanel onto the canvas
+  // 🎯 Drop new node
   const onDrop = useCallback(
     (event: React.DragEvent) => {
       event.preventDefault();
       const type = event.dataTransfer.getData(dndType);
       if (!type) return;
 
-      // calculate mouse position relative to canvas
       const bounds = canvasRef.current?.getBoundingClientRect();
       if (!bounds) return;
 
@@ -73,32 +71,28 @@ function Canvas() {
         y: event.clientY - bounds.top,
       };
 
-      // create new node
-      const newNode: Node<{ label: string }> = {
+      const newNode: FlowNode = {
         id: `${idRef.current++}`,
         type,
         position,
-        data: { label: "Text message" }, // default label
+        data: { label: "Text message" },
       };
 
-      // add node to state
-      setNodes((nds) => nds.concat(newNode));
+      setNodes((nds) => [...nds, newNode]);
       setSelectedId(newNode.id);
     },
     [setNodes]
   );
 
-  // allow drag-over to show "move" effect
   const onDragOver = (event: React.DragEvent) => {
     event.preventDefault();
     event.dataTransfer.dropEffect = "move";
   };
 
-  // ➡️ When connecting edges between nodes
+  // ➡️ Edge connection
   const onConnect = useCallback(
     (connection: Connection) => {
       setEdges((eds) => {
-        // custom rule: only 1 outgoing edge per handle
         const alreadyHasOut = eds.some(
           (e) =>
             e.source === connection.source &&
@@ -114,16 +108,16 @@ function Canvas() {
     [setEdges]
   );
 
-  // ✏️ Update node text when edited in SettingsPanel
+  // ✏️ Update node text
   const updateText = (text: string) => {
     setNodes((nds) =>
       nds.map((n) =>
-        n.id === selectedId ? ({ ...n, data: { label: text } } as Node<{ label: string }>) : n
+        n.id === selectedId ? { ...n, data: { label: text } } : n
       )
     );
   };
 
-  // 💾 Validate + Save flow to localStorage
+  // 💾 Save flow
   const saveFlow = () => {
     clearMessages();
     const result = validateFlow(nodes, edges);
@@ -135,12 +129,12 @@ function Canvas() {
     setSuccess("Flow saved ✅");
   };
 
-  // 🖼️ Layout: 3 panels → NodesPanel (left) | Canvas (middle) | SettingsPanel (right)
   return (
     <div
       style={{
         display: "grid",
-        gridTemplateColumns: window.innerWidth < 768 ? "1fr" : "200px 1fr 280px",
+        gridTemplateColumns:
+          window.innerWidth < 768 ? "1fr" : "200px 1fr 280px",
         gridTemplateRows: window.innerWidth < 768 ? "200px 1fr 200px" : "1fr",
         width: "100vw",
         height: "100vh",
@@ -148,10 +142,8 @@ function Canvas() {
         overflow: "hidden",
       }}
     >
-      {/* left side: available nodes to drag */}
       <NodesPanel />
 
-      {/* center: main flow builder canvas */}
       <div
         ref={canvasRef}
         style={{
@@ -163,7 +155,6 @@ function Canvas() {
         onDrop={onDrop}
         onDragOver={onDragOver}
       >
-        {/* small notification popup for error/success */}
         {(error || success) && (
           <div
             style={{
@@ -184,7 +175,6 @@ function Canvas() {
           </div>
         )}
 
-        {/* ReactFlow playground */}
         <ReactFlow
           nodes={nodes}
           edges={edges}
@@ -202,7 +192,6 @@ function Canvas() {
         </ReactFlow>
       </div>
 
-      {/* right side: settings for selected node */}
       <SettingsPanel
         selected={selectedNode}
         onChange={updateText}
@@ -214,7 +203,6 @@ function Canvas() {
   );
 }
 
-// 📦 Export wrapped in ReactFlowProvider → required for context to work
 export default function FlowBuilder() {
   return (
     <ReactFlowProvider>
