@@ -104,5 +104,5 @@ npm run build
 👨‍💻 Author
 
 Shubham Thakur
-📧 your-email@example.com
+📧 suryasubharyan@gmail.com
 
